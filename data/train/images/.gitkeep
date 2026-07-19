@@ -1,0 +1,2 @@
+# Place your FloodNet training images here (.png, .jpg, .tif)
+# File names must match those in the ../masks/ directory (sorted order)

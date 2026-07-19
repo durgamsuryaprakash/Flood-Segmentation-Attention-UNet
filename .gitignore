@@ -1,0 +1,66 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+
+# Virtual environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Jupyter Notebooks
+.ipynb_checkpoints
+
+# PyTorch / ML artifacts
+*.pth
+*.pt
+*.onnx
+*.pkl
+
+# Dataset (never commit large data)
+data/train/images/*
+data/train/masks/*
+data/val/images/*
+data/val/masks/*
+data/test/images/*
+data/test/masks/*
+!data/**/**.gitkeep
+
+# Outputs / results
+outputs/
+results/*.png
+results/*.jpg
+
+# Logs
+logs/
+*.log
+*.json
+!docs/*.json
+
+# TensorBoard
+runs/
+
+# IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Weights (commit only configs, not binaries)
+weights/
+checkpoints/

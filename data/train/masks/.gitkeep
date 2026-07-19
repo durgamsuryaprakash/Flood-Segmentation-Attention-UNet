@@ -1,0 +1,2 @@
+# Place your FloodNet training masks here (.png, .jpg, .tif)
+# Masks must be grayscale; flood pixels = non-zero, non-flood = 0
