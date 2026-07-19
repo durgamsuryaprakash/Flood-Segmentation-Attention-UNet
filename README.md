@@ -204,6 +204,29 @@ python evaluation.py --split test
 python visualization.py --split test --n 8
 ```
 
+## 🧾 Streamlit Demo (Interactive)
+
+Launch the lightweight demo UI to try single-image inference and optional evaluation with a ground-truth mask:
+
+```bash
+# From project root
+pip install -r requirements.txt
+streamlit run streamlit_app.py --server.headless true --server.port 8501
+```
+
+Features of the demo:
+- Upload a satellite image (PNG/JPG/TIFF)
+- Optional: upload a ground-truth mask for evaluation
+- Shows: probability map, binary mask, flood overlay, inference time, flood coverage
+- Downloads: binary mask, overlay, probability heatmap, raw probability (.npy)
+
+Note: If you upload a ground-truth mask, the app attempts a quick heuristic check to verify it belongs to the same image. If verification is inconclusive the UI will display a clear warning:
+"Evaluation metrics (Dice, IoU, Precision, Recall, F1, Pixel Accuracy) are only valid when the uploaded ground truth mask belongs to the same satellite image." 
+
+Add screenshots to `results/` and update these links:
+- `results/overlay_gallery.png` ← example overlays
+- `results/metrics_bar.png`     ← example metrics
+
 ---
 
 ## 🏋️ Training

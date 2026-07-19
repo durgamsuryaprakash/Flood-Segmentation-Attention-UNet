@@ -132,7 +132,7 @@ def make_figure(orig_disp, prob_map, binary_mask, ov_img):
 # ─── METRIC CARDS ────────────────────────────────────────────
 def render_metric_cards(metrics):
     LABELS = {"iou":"IoU","dice":"Dice Score","precision":"Precision",
-              "recall":"Recall","f1":"F1 Score","pixel_accuracy":"Pixel Acc."}
+              "recall":"Recall","f1":"F1 Score","pixel_accuracy":"Pixel Accuracy"}
     cols = st.columns(len(metrics))
     for col, (k, v) in zip(cols, metrics.items()):
         with col:
@@ -162,6 +162,45 @@ def render_metric_chart(metrics):
                 color="#fff", fontsize=8, fontweight="bold")
     fig.tight_layout()
     return fig
+
+
+# ─── GROUND-TRUTH / PREDICTION VERIFICATION ─────────────────────────
+def verify_gt_match(pred_mask, gt_mask):
+    """Heuristic check whether GT mask likely belongs to the input image.
+    Returns: one of "match", "mismatch", "inconclusive" and a dict with details.
+    This is only a heuristic - when inconclusive the UI will show a warning.
+    """
+    # pred_mask: uint8 or bool array (0/255 or 0/1)
+    # gt_mask: float or int (0/1) array (already resized to pred shape by caller)
+    try:
+        p = (pred_mask > 0).astype(np.uint8)
+        g = (gt_mask > 0).astype(np.uint8)
+        union = ((p | g).sum())
+        inter = ((p & g).sum())
+        iou = (inter / union) if union > 0 else 0.0
+        p_cov = p.sum() / p.size
+        g_cov = g.sum() / g.size
+        # correlation (fallback to 0 if constant)
+        if p.std() == 0 or g.std() == 0:
+            corr = 0.0
+        else:
+            corr = float(np.corrcoef(p.flatten(), g.flatten())[0, 1])
+
+        details = {"iou": float(iou), "pred_coverage": float(p_cov), "gt_coverage": float(g_cov), "corr": float(corr)}
+
+        # Heuristics
+        if iou > 0.5 or corr > 0.5:
+            return "match", details
+        # If both have near-zero coverage and overlap is trivial -> inconclusive
+        if (p_cov < 0.005 and g_cov < 0.005):
+            return "inconclusive", details
+        # If coverage differs hugely and overlap tiny -> likely mismatch
+        if (iou < 0.01) and (abs(p_cov - g_cov) > 0.5):
+            return "mismatch", details
+        # Otherwise we cannot be sure
+        return "inconclusive", details
+    except Exception:
+        return "inconclusive", {}
 
 
 # ─── SIDEBAR ─────────────────────────────────────────────────
@@ -266,6 +305,15 @@ def main():
             f'Flood coverage: {flood_pct:.2f}%</div><br>',
             unsafe_allow_html=True)
 
+        # Small prediction summary cards (visible even without GT)
+        mc1, mc2, mc3 = st.columns([1,1,1])
+        with mc1:
+            st.markdown(f"<div class='metric-card'><div class='lbl'>Flood Coverage</div><div class='val'>{flood_pct:.2f}%</div></div>", unsafe_allow_html=True)
+        with mc2:
+            st.markdown(f"<div class='metric-card'><div class='lbl'>Inference Time</div><div class='val'>{elapsed_ms:.1f} ms</div></div>", unsafe_allow_html=True)
+        with mc3:
+            st.markdown(f"<div class='metric-card'><div class='lbl'>Model Input</div><div class='val'>{config.IMAGE_WIDTH}×{config.IMAGE_HEIGHT}</div></div>", unsafe_allow_html=True)
+
         # ── Results figure
         st.markdown('<div class="sh">📊 Prediction Results</div>', unsafe_allow_html=True)
         ov_img = overlay_mask(orig_disp, binary_mask, alpha=0.45, color=(0, 100, 255))
@@ -290,11 +338,39 @@ def main():
             st.markdown('<div class="sh">📈 Evaluation Metrics</div>', unsafe_allow_html=True)
             ph, pw   = binary_mask.shape
             gt_r     = cv2.resize(gt_binary, (pw, ph), interpolation=cv2.INTER_NEAREST)
+
+            # Attempt quick verification that GT belongs to the uploaded image
+            verify_status, verify_details = verify_gt_match(binary_mask, gt_r)
+            # If inconclusive or mismatch, show the required clear warning
+            warning_text = (
+                "Evaluation metrics (Dice, IoU, Precision, Recall, F1, Pixel Accuracy) "
+                "are only valid when the uploaded ground truth mask belongs to the same satellite image."
+            )
+            if verify_status != "match":
+                st.warning(warning_text)
+
             p_tensor = torch.from_numpy(prob_map).unsqueeze(0).unsqueeze(0)
             g_tensor = torch.from_numpy(gt_r.astype(np.float32)).unsqueeze(0).unsqueeze(0)
             metrics  = compute_all_metrics(p_tensor, g_tensor, threshold=threshold)
+
+            # Render compact metric cards
             render_metric_cards(metrics)
             st.markdown("<br>", unsafe_allow_html=True)
+
+            # One-line explanations for each metric
+            explanations = {
+                "dice": "Overlap harmonic mean — 1.0 is perfect segmentation.",
+                "iou": "Intersection over Union (Jaccard) — measures set overlap.",
+                "precision": "How many predicted flood pixels are correct.",
+                "recall": "How many true flood pixels were recovered.",
+                "f1": "Harmonic mean of Precision and Recall.",
+                "pixel_accuracy": "Fraction of pixels correctly classified."
+            }
+            cols_ex = st.columns(len(metrics))
+            for col, (k, v) in zip(cols_ex, metrics.items()):
+                with col:
+                    st.markdown(f"<div style='font-size:0.82rem;color:#bcdff9;margin-top:.35rem'>{explanations.get(k,'')}</div>", unsafe_allow_html=True)
+
             chart = render_metric_chart(metrics)
             st.pyplot(chart, use_container_width=True)
             plt.close(chart)
@@ -315,13 +391,33 @@ def main():
             buf2.seek(0)
             st.download_button("⬇️ Flood Overlay", buf2, "flood_overlay.png", "image/png",
                                use_container_width=True)
+        # Probability map download
+        dc3, dc4 = st.columns([1,1])
+        with dc3:
+            buf3 = io.BytesIO()
+            # save heatmap visualization
+            prob_u8 = (prob_map * 255).astype(np.uint8)
+            prob_color = cv2.applyColorMap(prob_u8, cv2.COLORMAP_JET)
+            prob_color = cv2.cvtColor(prob_color, cv2.COLOR_BGR2RGB)
+            Image.fromarray(prob_color).save(buf3, format="PNG")
+            buf3.seek(0)
+            st.download_button("⬇️ Probability Map", buf3, "probability_map.png", "image/png",
+                               use_container_width=True)
+        with dc4:
+            buf4 = io.BytesIO()
+            # raw float map as npy
+            np.save(buf4, prob_map)
+            buf4.seek(0)
+            st.download_button("⬇️ Prob Map (.npy)", buf4, "prob_map.npy", "application/octet-stream",
+                               use_container_width=True)
 
         # ── Summary
+        device_label = "GPU (CUDA)" if device_str == "cuda" else "CPU"
         st.markdown(f"""<br><div class="info-box">
             <strong>📋 Prediction Summary</strong><br>
             • Image size: {image_rgb.shape[1]}×{image_rgb.shape[0]} px
               → Model input: {config.IMAGE_WIDTH}×{config.IMAGE_HEIGHT} px<br>
-            • Threshold: {threshold:.2f} &nbsp;|&nbsp; Device: {str(device).upper()}<br>
+            • Threshold: {threshold:.2f} &nbsp;|&nbsp; Device: {device_label}<br>
             • Flood pixels: {(binary_mask > 0).sum():,} / {binary_mask.size:,} ({flood_pct:.2f}%)<br>
             • Inference time: {elapsed_ms:.1f} ms
         </div>""", unsafe_allow_html=True)
