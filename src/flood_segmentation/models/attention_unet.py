@@ -1,5 +1,5 @@
 """
-models/attention_unet.py — Attention U-Net Architecture
+models/attention_unet.py - Attention U-Net Architecture
 Flood Segmentation in Satellite Images
 
 Reference:
@@ -11,13 +11,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 from typing import List
 
-
-# ─────────────────────────────────────────────────────────────
 # BUILDING BLOCKS
-# ─────────────────────────────────────────────────────────────
 
 class ConvBnRelu(nn.Module):
-    """Conv2d → BatchNorm2d → ReLU (optionally inplace)."""
+    """Conv2d -> BatchNorm2d -> ReLU (optionally inplace)."""
 
     def __init__(self, in_ch: int, out_ch: int, kernel_size: int = 3,
                  padding: int = 1, bias: bool = False):
@@ -30,7 +27,6 @@ class ConvBnRelu(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.block(x)
-
 
 class DoubleConv(nn.Module):
     """Two consecutive ConvBnRelu blocks (U-Net building block)."""
@@ -47,10 +43,7 @@ class DoubleConv(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.block(x)
 
-
-# ─────────────────────────────────────────────────────────────
 # ATTENTION GATE
-# ─────────────────────────────────────────────────────────────
 
 class AttentionGate(nn.Module):
     """
@@ -82,7 +75,7 @@ class AttentionGate(nn.Module):
     def forward(self, g: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
         """
         g : gating signal  (B, F_g, H', W')
-        x : skip connection (B, F_l, H, W)  — same spatial as x after alignment
+        x : skip connection (B, F_l, H, W)  - same spatial as x after alignment
         """
         g1 = self.W_g(g)
         x1 = self.W_x(x)
@@ -93,10 +86,7 @@ class AttentionGate(nn.Module):
         psi = self.psi(psi)
         return x * psi
 
-
-# ─────────────────────────────────────────────────────────────
 # ENCODER BLOCK
-# ─────────────────────────────────────────────────────────────
 
 class EncoderBlock(nn.Module):
     """Encoder stage: DoubleConv + MaxPool."""
@@ -111,14 +101,11 @@ class EncoderBlock(nn.Module):
         pooled = self.pool(skip)
         return pooled, skip
 
-
-# ─────────────────────────────────────────────────────────────
 # DECODER BLOCK
-# ─────────────────────────────────────────────────────────────
 
 class DecoderBlock(nn.Module):
     """
-    Decoder stage: Upsample → AttentionGate → Concat → DoubleConv.
+    Decoder stage: Upsample -> AttentionGate -> Concat -> DoubleConv.
     """
 
     def __init__(self, in_ch: int, skip_ch: int, out_ch: int):
@@ -136,10 +123,7 @@ class DecoderBlock(nn.Module):
         x = torch.cat([skip, x], dim=1)
         return self.conv(x)
 
-
-# ─────────────────────────────────────────────────────────────
 # ATTENTION U-NET
-# ─────────────────────────────────────────────────────────────
 
 class AttentionUNet(nn.Module):
     """
@@ -149,7 +133,7 @@ class AttentionUNet(nn.Module):
         Encoder  : 4 stages with feature maps [64, 128, 256, 512]
         Bottleneck: 1024 channels
         Decoder  : 4 stages with attention gates and skip connections
-        Output   : 1×H×W logit map (apply sigmoid externally)
+        Output   : 1xHxW logit map (apply sigmoid externally)
 
     Args:
         in_channels  : number of input channels (3 for RGB satellite imagery)
@@ -167,28 +151,28 @@ class AttentionUNet(nn.Module):
         if features is None:
             features = [64, 128, 256, 512]
 
-        # ── Encoder ──────────────────────────────────────────
+        #  Encoder
         self.enc1 = EncoderBlock(in_channels,  features[0])
         self.enc2 = EncoderBlock(features[0],  features[1])
         self.enc3 = EncoderBlock(features[1],  features[2])
         self.enc4 = EncoderBlock(features[2],  features[3])
 
-        # ── Bottleneck ───────────────────────────────────────
+        #  Bottleneck
         self.bottleneck = DoubleConv(features[3], features[3] * 2)
 
-        # ── Decoder ──────────────────────────────────────────
+        #  Decoder
         self.dec4 = DecoderBlock(features[3] * 2, features[3], features[3])
         self.dec3 = DecoderBlock(features[3],     features[2], features[2])
         self.dec2 = DecoderBlock(features[2],     features[1], features[1])
         self.dec1 = DecoderBlock(features[1],     features[0], features[0])
 
-        # ── Output head ──────────────────────────────────────
+        #  Output head
         self.output_conv = nn.Conv2d(features[0], out_channels, kernel_size=1)
 
-        # ── Weight initialisation ────────────────────────────
+        #  Weight initialisation
         self._init_weights()
 
-    # ── Helpers ──────────────────────────────────────────────
+    #  Helpers
     def _init_weights(self) -> None:
         for m in self.modules():
             if isinstance(m, nn.Conv2d):
@@ -200,28 +184,25 @@ class AttentionUNet(nn.Module):
                 nn.init.constant_(m.bias, 0)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # ── Encoder ──────────────────────────────────────────
+        #  Encoder
         x, s1 = self.enc1(x)   # s1: [B, 64,  H/2,  W/2]   ... skip
         x, s2 = self.enc2(x)   # s2: [B, 128, H/4,  W/4]
         x, s3 = self.enc3(x)   # s3: [B, 256, H/8,  W/8]
         x, s4 = self.enc4(x)   # s4: [B, 512, H/16, W/16]
 
-        # ── Bottleneck ───────────────────────────────────────
+        #  Bottleneck
         x = self.bottleneck(x) # [B, 1024, H/32, W/32]
 
-        # ── Decoder ──────────────────────────────────────────
+        #  Decoder
         x = self.dec4(x, s4)   # [B, 512,  H/16, W/16]
         x = self.dec3(x, s3)   # [B, 256,  H/8,  W/8]
         x = self.dec2(x, s2)   # [B, 128,  H/4,  W/4]
         x = self.dec1(x, s1)   # [B, 64,   H/2,  W/2]
 
-        # ── Output ───────────────────────────────────────────
-        return self.output_conv(x)  # [B, 1, H, W] — raw logits
+        #  Output
+        return self.output_conv(x)  # [B, 1, H, W] - raw logits
 
-
-# ─────────────────────────────────────────────────────────────
 # MODEL FACTORY
-# ─────────────────────────────────────────────────────────────
 
 def build_model(
     in_channels : int = 3,
@@ -235,10 +216,8 @@ def build_model(
     model = AttentionUNet(in_channels, out_channels, features).to(device)
     return model
 
-
-# ─────────────────────────────────────────────────────────────
 # QUICK SMOKE TEST
-# ─────────────────────────────────────────────────────────────
+
 if __name__ == "__main__":
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model  = build_model(device=device)

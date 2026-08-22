@@ -1,66 +1,60 @@
-# Python
+# Python bytecode and caches
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Virtual environments
 .env
-.venv
+.venv/
 env/
 venv/
-ENV/
 
-# Distribution / packaging
+# Build and packaging artifacts
 build/
 dist/
 *.egg-info/
 *.egg
 
-# Jupyter Notebooks
-.ipynb_checkpoints
+# Jupyter
+.ipynb_checkpoints/
 
-# PyTorch / ML artifacts
+# Data and generated ML artifacts
+data/**/images/*
+data/**/masks/*
+!data/**/images/.gitkeep
+!data/**/masks/.gitkeep
+weights/
+checkpoints/
+outputs/
+results/*
+!results/.gitkeep
+logs/
+runs/
 *.pth
 *.pt
 *.onnx
 *.pkl
 
-# Dataset (never commit large data)
-data/train/images/*
-data/train/masks/*
-data/val/images/*
-data/val/masks/*
-data/test/images/*
-data/test/masks/*
-!data/**/**.gitkeep
+# Local notebooks/experiments
+wandb/
+mlruns/
 
-# Outputs / results
-outputs/
-results/*.png
-results/*.jpg
-
-# Logs
-logs/
-*.log
-*.json
-!docs/*.json
-
-# TensorBoard
-runs/
-
-# IDE
-.vscode/
-.idea/
-*.sublime-project
-*.sublime-workspace
-
-# OS
+# OS and editors
 .DS_Store
 Thumbs.db
 desktop.ini
+.vscode/
+.idea/
 
-# Weights (commit only configs, not binaries)
-weights/
-checkpoints/
+# Secrets and local config (never commit)
+.env
+.env.*
+*.env
+**/.streamlit/secrets.toml
+
+# Local logs and temp files
+*.log
+_tmp_*

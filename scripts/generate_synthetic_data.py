@@ -15,16 +15,16 @@ import random
 import numpy as np
 import cv2
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config
-
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "src")
+sys.path.insert(0, SRC)
+from flood_segmentation import config
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Generate synthetic flood data for testing")
     parser.add_argument("--n",    type=int, default=50, help="Number of images per split")
     parser.add_argument("--size", type=int, default=256, help="Image size (square)")
     return parser.parse_args()
-
 
 def make_synthetic_image(size: int) -> np.ndarray:
     """Generate a realistic-looking synthetic satellite image."""
@@ -54,10 +54,9 @@ def make_synthetic_image(size: int) -> np.ndarray:
             img[:, :, c] = np.where(mask_patch > 0, water_color[c], img[:, :, c])
     return img
 
-
 def make_synthetic_mask(img: np.ndarray, size: int) -> np.ndarray:
     """Generate a binary mask from blue-dominant regions."""
-    # Blue channel dominance → flood
+    # Blue channel dominance -> flood
     b, g, r = img[:,:,2], img[:,:,1], img[:,:,0]
     flood = ((b.astype(int) - r.astype(int)) > 40) & ((b.astype(int) - g.astype(int)) > 30)
     mask = (flood * 255).astype(np.uint8)
@@ -65,7 +64,6 @@ def make_synthetic_mask(img: np.ndarray, size: int) -> np.ndarray:
     kernel = np.ones((5, 5), np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
     return mask
-
 
 def generate_split(img_dir, mask_dir, n, size):
     os.makedirs(img_dir,  exist_ok=True)
@@ -79,7 +77,6 @@ def generate_split(img_dir, mask_dir, n, size):
         cv2.imwrite(mask_path, mask)
     print(f"  [OK] {n} images -> {img_dir}")
     print(f"  [OK] {n} masks  -> {mask_dir}")
-
 
 def main():
     args = parse_args()
@@ -96,7 +93,6 @@ def main():
     print(f"\n[SyntheticData] Done! You can now run:")
     print("  python train.py")
     print("  python evaluation.py")
-
 
 if __name__ == "__main__":
     main()

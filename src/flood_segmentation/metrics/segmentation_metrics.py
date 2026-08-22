@@ -1,5 +1,5 @@
 """
-metrics/segmentation_metrics.py — Segmentation Evaluation Metrics
+metrics/segmentation_metrics.py - Segmentation Evaluation Metrics
 IoU, Dice, Precision, Recall, F1, Pixel Accuracy
 """
 
@@ -7,26 +7,20 @@ import torch
 import numpy as np
 from typing import Dict
 
-
-# ─────────────────────────────────────────────────────────────
 # HELPERS
-# ─────────────────────────────────────────────────────────────
 
 def _to_binary(tensor: torch.Tensor, threshold: float = 0.5) -> torch.Tensor:
     """Apply sigmoid (if logits) and threshold to produce binary mask."""
-    # If values are not in [0,1] assume logits
+    if tensor.ndim == 4 and tensor.shape[1] == 1:
+        tensor = tensor.squeeze(1)
     if tensor.min() < 0 or tensor.max() > 1:
         tensor = torch.sigmoid(tensor)
     return (tensor > threshold).float()
 
-
 def _flatten(preds: torch.Tensor, targets: torch.Tensor):
     return preds.view(-1), targets.view(-1).float()
 
-
-# ─────────────────────────────────────────────────────────────
 # INDIVIDUAL METRICS
-# ─────────────────────────────────────────────────────────────
 
 def iou_score(
     preds  : torch.Tensor,
@@ -40,7 +34,6 @@ def iou_score(
     union        = p.sum() + t.sum() - intersection
     return ((intersection + smooth) / (union + smooth)).item()
 
-
 def dice_score(
     preds  : torch.Tensor,
     targets: torch.Tensor,
@@ -51,7 +44,6 @@ def dice_score(
     p, t = _flatten(_to_binary(preds, threshold), targets)
     intersection = (p * t).sum()
     return ((2.0 * intersection + smooth) / (p.sum() + t.sum() + smooth)).item()
-
 
 def precision_score(
     preds  : torch.Tensor,
@@ -65,7 +57,6 @@ def precision_score(
     fp = (p * (1 - t)).sum()
     return ((tp + smooth) / (tp + fp + smooth)).item()
 
-
 def recall_score(
     preds  : torch.Tensor,
     targets: torch.Tensor,
@@ -78,7 +69,6 @@ def recall_score(
     fn = ((1 - p) * t).sum()
     return ((tp + smooth) / (tp + fn + smooth)).item()
 
-
 def f1_score(
     preds  : torch.Tensor,
     targets: torch.Tensor,
@@ -90,7 +80,6 @@ def f1_score(
     rec  = recall_score   (preds, targets, threshold, smooth)
     return (2 * prec * rec) / (prec + rec + smooth)
 
-
 def pixel_accuracy(
     preds  : torch.Tensor,
     targets: torch.Tensor,
@@ -101,10 +90,7 @@ def pixel_accuracy(
     correct = (p == t).float().sum()
     return (correct / t.numel()).item()
 
-
-# ─────────────────────────────────────────────────────────────
 # COMBINED METRIC COMPUTATION
-# ─────────────────────────────────────────────────────────────
 
 def compute_all_metrics(
     preds    : torch.Tensor,
@@ -122,10 +108,7 @@ def compute_all_metrics(
             "pixel_accuracy" : pixel_accuracy (preds, targets, threshold),
         }
 
-
-# ─────────────────────────────────────────────────────────────
 # NUMPY EQUIVALENTS (for evaluation on saved predictions)
-# ─────────────────────────────────────────────────────────────
 
 class SegmentationMetrics:
     """
@@ -151,17 +134,15 @@ class SegmentationMetrics:
 
     def print_report(self, prefix: str = "Metrics") -> None:
         r = self.compute()
-        print(f"\n{'─'*40}")
+        print(f"\n{''*40}")
         print(f"  {prefix}")
-        print(f"{'─'*40}")
+        print(f"{''*40}")
         for k, v in r.items():
             print(f"  {k:<20s}: {v:.4f}")
-        print(f"{'─'*40}\n")
+        print(f"{''*40}\n")
 
-
-# ─────────────────────────────────────────────────────────────
 # SMOKE TEST
-# ─────────────────────────────────────────────────────────────
+
 if __name__ == "__main__":
     preds   = torch.rand(4, 1, 256, 256)
     targets = torch.randint(0, 2, (4, 1, 256, 256)).float()

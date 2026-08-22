@@ -1,6 +1,6 @@
 """
 scripts/run_pipeline.py
-────────────────────────────────────────────────────────────
+
 Full end-to-end demo pipeline for the Flood Segmentation project.
 
 Usage:
@@ -23,21 +23,18 @@ import argparse
 import subprocess
 from pathlib import Path
 
-# ── Add project root to path ──────────────────────────────────
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
-import config
-
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from flood_segmentation import config
 
 def run(cmd: str, description: str) -> int:
     """Run a command and print its output live."""
-    print(f"\n{'─'*60}")
+    print(f"\n{'-' * 60}")
     print(f"  STEP: {description}")
     print(f"  CMD : {cmd}")
-    print(f"{'─'*60}\n")
+    print(f"{'-' * 60}\n")
     result = subprocess.run(cmd, shell=True, cwd=ROOT)
     return result.returncode
-
 
 def count_images(directory: str) -> int:
     """Count image files in a directory."""
@@ -47,10 +44,9 @@ def count_images(directory: str) -> int:
         return 0
     return len([f for f in p.iterdir() if f.suffix.lower() in exts])
 
-
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Flood Segmentation — Full Pipeline Demo"
+        description="Flood Segmentation - Full Pipeline Demo"
     )
     parser.add_argument("--epochs",    type=int, default=10,
                         help="Number of training epochs (default 10)")
@@ -64,15 +60,14 @@ def parse_args():
                         help="Skip training (use existing weights)")
     return parser.parse_args()
 
-
 def main():
     args = parse_args()
 
     print("\n" + "=" * 60)
-    print("  Flood Segmentation — Attention U-Net Pipeline Demo")
+    print("  Flood Segmentation - Attention U-Net Pipeline Demo")
     print("=" * 60)
 
-    # ── Step 1: Synthetic data ────────────────────────────────
+    #  Step 1: Synthetic data
     if not args.skip_synth:
         n_train = count_images(config.TRAIN_IMG_DIR)
         if n_train == 0:
@@ -86,12 +81,12 @@ def main():
         else:
             print(f"\n[INFO] Data already exists ({n_train} train images). Skipping generation.")
 
-    # ── Step 2: Verify setup ──────────────────────────────────
+    #  Step 2: Verify setup
     rc = run("python scripts/verify_setup.py", "Verify environment")
     if rc != 0:
-        print("[WARN] Some checks failed — proceeding anyway.")
+        print("[WARN] Some checks failed - proceeding anyway.")
 
-    # ── Step 3: Train ─────────────────────────────────────────
+    #  Step 3: Train
     if not args.skip_train:
         rc = run(
             f"python train.py --epochs {args.epochs} --batch {args.batch} --no-amp",
@@ -103,7 +98,7 @@ def main():
     else:
         print("\n[INFO] Skipping training (--skip_train).")
 
-    # ── Step 4: Evaluation ────────────────────────────────────
+    #  Step 4: Evaluation
     if os.path.exists(config.BEST_MODEL_PATH):
         rc = run(
             f"python evaluation.py --split test --weights {config.BEST_MODEL_PATH}",
@@ -112,21 +107,21 @@ def main():
     else:
         print(f"\n[WARN] No weights at {config.BEST_MODEL_PATH}. Skipping evaluation.")
 
-    # ── Step 5: Batch predict ─────────────────────────────────
+    #  Step 5: Batch predict
     if os.path.exists(config.BEST_MODEL_PATH):
         rc = run(
             f"python predict.py --input {config.TEST_IMG_DIR} --output {config.OUTPUT_DIR} --overlay",
             "Batch predict on test images"
         )
 
-    # ── Step 6: Visualise ─────────────────────────────────────
+    #  Step 6: Visualise
     if os.path.exists(config.BEST_MODEL_PATH):
         rc = run(
             f"python visualization.py --split test --n 4 --output {config.RESULTS_DIR}",
             "Generate visualisations"
         )
 
-    # ── Summary ───────────────────────────────────────────────
+    #  Summary
     print("\n" + "=" * 60)
     print("  PIPELINE COMPLETE")
     print("=" * 60)
@@ -137,7 +132,6 @@ def main():
     print(f"\n  View training curves:")
     print(f"    tensorboard --logdir {config.TENSORBOARD_LOG_DIR}")
     print("=" * 60 + "\n")
-
 
 if __name__ == "__main__":
     main()

@@ -11,7 +11,9 @@ import os
 import sys
 import importlib
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "src")
+sys.path.insert(0, SRC)
 
 REQUIRED_PACKAGES = [
     "torch", "torchvision", "albumentations",
@@ -21,11 +23,11 @@ REQUIRED_PACKAGES = [
 ]
 
 PROJECT_MODULES = [
-    "config", "utils",
-    "models.attention_unet",
-    "losses.loss_functions",
-    "metrics.segmentation_metrics",
-    "datasets.floodnet_dataset",
+    "flood_segmentation.config", "flood_segmentation.utils",
+    "flood_segmentation.models.attention_unet",
+    "flood_segmentation.losses.loss_functions",
+    "flood_segmentation.metrics.segmentation_metrics",
+    "flood_segmentation.datasets.floodnet_dataset",
 ]
 
 PROJECT_FILES = [
@@ -39,7 +41,6 @@ PROJECT_FILES = [
     os.path.join("notebooks", "02_Results_Analysis.ipynb"),
 ]
 
-
 def check(condition, ok_msg, fail_msg):
     if condition:
         print(f"  [OK]  {ok_msg}")
@@ -47,7 +48,6 @@ def check(condition, ok_msg, fail_msg):
     else:
         print(f"  [FAIL]  {fail_msg}")
         return False
-
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,7 +57,7 @@ def main():
     print("  Flood Segmentation -- Setup Verification")
     print("=" * 55)
 
-    # ── Python version ────────────────────────────────────────
+    #  Python version
     print("\n[1] Python Version")
     pv = sys.version_info
     all_ok &= check(
@@ -66,7 +66,7 @@ def main():
         f"Python {pv.major}.{pv.minor} found -- 3.9+ required"
     )
 
-    # ── Required packages ─────────────────────────────────────
+    #  Required packages
     print("\n[2] Python Packages")
     for pkg in REQUIRED_PACKAGES:
         try:
@@ -74,9 +74,9 @@ def main():
             ver = getattr(mod, "__version__", "?")
             all_ok &= check(True, f"{pkg} ({ver})", "")
         except ImportError:
-            all_ok &= check(False, "", f"{pkg} NOT installed — run: pip install -r requirements.txt")
+            all_ok &= check(False, "", f"{pkg} NOT installed - run: pip install -r requirements.txt")
 
-    # ── PyTorch / CUDA ────────────────────────────────────────
+    #  PyTorch / CUDA
     print("\n[3] PyTorch & CUDA")
     import torch
     all_ok &= check(True, f"PyTorch {torch.__version__}", "")
@@ -86,7 +86,7 @@ def main():
     else:
         print("  [INFO] CUDA not available -- will use CPU (slower but functional)")
 
-    # ── Project modules ───────────────────────────────────────
+    #  Project modules
     print("\n[4] Project Modules")
     for mod_name in PROJECT_MODULES:
         try:
@@ -95,7 +95,7 @@ def main():
         except Exception as e:
             all_ok &= check(False, "", f"import {mod_name} FAILED: {e}")
 
-    # ── Project files ─────────────────────────────────────────
+    #  Project files
     print("\n[5] Project Files")
     for fname in PROJECT_FILES:
         fpath = os.path.join(root, fname)
@@ -105,25 +105,25 @@ def main():
             f"{fname} MISSING"
         )
 
-    # ── Model smoke test ──────────────────────────────────────
+    #  Model smoke test
     print("\n[6] Model Smoke Test (forward pass)")
     try:
-        from models import build_model
+        from flood_segmentation.models import build_model
         device = "cuda" if torch.cuda.is_available() else "cpu"
         model  = build_model(device=device)
         dummy  = torch.randn(1, 3, 256, 256).to(device)
         out    = model(dummy)
         all_ok &= check(
             out.shape == (1, 1, 256, 256),
-            f"Forward pass OK — output shape: {tuple(out.shape)}",
+            f"Forward pass OK - output shape: {tuple(out.shape)}",
             f"Unexpected output shape: {tuple(out.shape)}"
         )
     except Exception as e:
         all_ok &= check(False, "", f"Model smoke test FAILED: {e}")
 
-    # ── Dataset directories ───────────────────────────────────
+    #  Dataset directories
     print("\n[7] Dataset Directories")
-    import config
+    from flood_segmentation import config
     dirs = {
         "Train images": config.TRAIN_IMG_DIR,
         "Train masks ": config.TRAIN_MASK_DIR,
@@ -143,7 +143,7 @@ def main():
         else:
             print(f"  [WARN] {label}: directory created automatically -- populate with data")
 
-    # ── Summary ───────────────────────────────────────────────
+    #  Summary
     print("\n" + "=" * 55)
     if all_ok:
         print("  [PASS] ALL CHECKS PASSED -- Ready to train!")
@@ -151,7 +151,6 @@ def main():
     else:
         print("  [FAIL] SOME CHECKS FAILED -- Fix issues above before training.")
     print("=" * 55 + "\n")
-
 
 if __name__ == "__main__":
     main()
